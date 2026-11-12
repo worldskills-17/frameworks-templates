@@ -4,8 +4,18 @@ FROM php:8.3-apache
 # use, not here - early declaration would bust the layer cache for every new
 # module repo (classic builder folds ARG values into RUN cache keys).
 
-# Install PHP extensions
-RUN docker-php-ext-install pdo pdo_mysql mysqli
+# Install PHP extensions: MySQL and PostgreSQL drivers (retry on transient CDN errors;
+# quiet output)
+RUN export DEBIAN_FRONTEND=noninteractive \
+    && for i in 1 2 3; do \
+        apt-get update -qq && apt-get install -qq -y libpq-dev > /dev/null \
+        && break; \
+        [ "$i" = "3" ] && exit 1; \
+        sleep $((i*5)); \
+    done \
+    && docker-php-ext-install pdo pdo_mysql mysqli pdo_pgsql pgsql > /dev/null 2>&1 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 # Enable Apache mod_rewrite
 RUN a2enmod rewrite

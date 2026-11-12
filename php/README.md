@@ -5,7 +5,7 @@ A vanilla PHP template for WorldSkills UK competitions. This template provides a
 ## Features
 
 - **PHP 8.3** with Apache
-- **MySQL** database support (PDO and MySQLi)
+- **MySQL** and **PostgreSQL** database support (PDO, MySQLi, pgsql)
 - **Docker** containerized deployment
 - **CI/CD** with GitHub Actions
 - **Zero configuration** - just code and deploy
@@ -36,6 +36,18 @@ $pdo = new PDO(
     $db_pass,
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
 );
+```
+
+If the module was created with **PostgreSQL**, the same variables apply and two more tell
+you the engine and the port. Build the connection string from them:
+
+```php
+$driver = getenv('DB_CONNECTION') === 'pgsql' ? 'pgsql' : 'mysql';
+$dsn = "$driver:host=" . getenv('DB_HOST') . ';port=' . getenv('DB_PORT')
+     . ';dbname=' . getenv('DB_NAME');
+
+$pdo = new PDO($dsn, getenv('DB_USER'), getenv('DB_PASSWORD'),
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 ```
 
 Three things that cause an `Access denied for user ''@'...'` error:
@@ -88,10 +100,12 @@ echo json_encode([
 
 Set automatically by the platform when your repository is built. Read them with `getenv()`:
 
-- `DB_HOST` - hostname of the shared MySQL server
+- `DB_HOST` - hostname of the database server (MySQL or PostgreSQL, as chosen for the module)
 - `DB_NAME` - the database created for this module
 - `DB_USER` - database user
 - `DB_PASSWORD` - database password
+- `DB_CONNECTION` - `mysql` or `pgsql`
+- `DB_PORT` - `3306` or `5432`
 
 The values are shown on your landing page. Do not copy them into the code.
 
