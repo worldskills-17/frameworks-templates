@@ -27,6 +27,14 @@ Pre-configured framework templates for offline competition environments.
 - **codeigniter** - CodeIgniter 4.7
 - **yii** - Yii 2.0 (PHP 8.4)
 
+### Other languages (`extended/`)
+- **django** - A minimal Django project on gunicorn, optional MySQL / PostgreSQL
+- **fastapi** - FastAPI on uvicorn, optional MySQL / PostgreSQL
+- **flask** - Flask 3.1 on gunicorn, pages in Jinja templates, optional MySQL / PostgreSQL
+- **go** - Gin web application, dependencies vendored (builds offline), optional SQL database
+- **vanilla-go** - Go standard library only (`net/http`), no dependencies
+- **spring-boot** - Spring Boot 3 (Java 21, Maven), optional SQL database
+
 ### Mixed stack
 - **vanilla-php-node** - Static HTML/CSS/JS + raw PHP + raw Node in one container. For modules made of small independent tasks (one folder per task) where each backend task may be solved in either raw PHP or raw Node - mixing stacks between tasks in the same repo. Node servers auto-start with per-task port injection (hardcoded ports overridden); PHP runs via mod_php with .htaccess router support. No database.
 
