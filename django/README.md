@@ -1,7 +1,7 @@
 # django
 
-A minimal [Django](https://www.djangoproject.com/) project with optional SQL
-database support, served by gunicorn on port 80.
+A minimal [Django](https://www.djangoproject.com/) 6.1 project (Python 3.15) with
+optional SQL database support, served by gunicorn on port 80.
 
 - Settings: `config/settings.py`  ·  URLs: `config/urls.py`
 - Health check: `GET /health`; DB status: `GET /db-status`
@@ -13,7 +13,13 @@ Set by the platform via `DATABASE_URL` (`mysql://...` or `postgresql://...`),
 parsed with `dj-database-url`. If unset, the app runs with no database. Drivers:
 PostgreSQL (`psycopg`) and MySQL (`PyMySQL`, installed as MySQLdb).
 
+With a database, the container runs `python manage.py migrate` at start, then
+serves. Create the migrations locally (`python manage.py makemigrations`) and
+push the migration files with the models. A marking copy of the database
+(`WS_MARKING=1`) is never migrated.
+
 ## Packages
 
-`pip install` reads `PIP_INDEX_URL` (the offline PyPI mirror during the
-competition). Add dependencies to `requirements.txt`.
+`requirements.txt` pins the versions. `pip install` reads `PIP_INDEX_URL` (the
+offline PyPI mirror during the competition). Add dependencies to
+`requirements.txt`.

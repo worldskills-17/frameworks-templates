@@ -11,7 +11,7 @@ from pathlib import Path
 try:
     import pymysql
     pymysql.install_as_MySQLdb()
-except Exception:
+except ImportError:
     pass
 
 BASE_DIR = Path(__file__).resolve().parent.parent
