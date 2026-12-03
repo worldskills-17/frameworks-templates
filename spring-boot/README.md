@@ -1,7 +1,7 @@
 # spring-boot
 
-A [Spring Boot](https://spring.io/projects/spring-boot) 3 web application
-(Java 21, Maven) with optional SQL database support, serving on port 80.
+A [Spring Boot](https://spring.io/projects/spring-boot) 4.2 web application
+(Java 25, Maven) with optional SQL database support, serving on port 80.
 
 - Main class: `src/main/java/uk/worldskills/module/Application.java`
 - Routes: `AppController.java` (`/`, `/health`, `/db-status`)
@@ -9,9 +9,10 @@ A [Spring Boot](https://spring.io/projects/spring-boot) 3 web application
 ## Database (optional)
 
 Set by the platform via `DATABASE_URL` (`mysql://...` or `postgresql://...`),
-converted to a JDBC URL at runtime. Drivers bundled: MySQL
-(`com.mysql:mysql-connector-j`) and PostgreSQL (`org.postgresql:postgresql`).
-`DataSourceAutoConfiguration` is excluded so the app boots with no database.
+converted to a JDBC URL at runtime (the percent-encoded password decoded once).
+Drivers bundled: MySQL (`com.mysql:mysql-connector-j`) and PostgreSQL
+(`org.postgresql:postgresql`). `DataSourceAutoConfiguration` is excluded so the
+app boots with no database.
 
 ## Packages
 

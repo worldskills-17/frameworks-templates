@@ -31,6 +31,11 @@ public class AppController {
         return "unsupported";
     }
 
+    /** Decode %XX escapes only (a literal '+' stays a '+'). */
+    private static String percentDecode(String s) {
+        return URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
+    }
+
     @GetMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE)
     public String index() {
         return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>spring-boot</title>"
@@ -59,11 +64,14 @@ public class AppController {
             URI u = new URI(raw);
             String user = "";
             String pass = "";
-            if (u.getUserInfo() != null) {
-                String[] ui = u.getUserInfo().split(":", 2);
-                user = URLDecoder.decode(ui[0], StandardCharsets.UTF_8);
+            // The password is percent-encoded in the address: split the RAW user info (an encoded ':' stays
+            // %3A) and decode each part once. getUserInfo() is already decoded, and URLDecoder alone would
+            // turn a '+' into a space, so '+' is protected first.
+            if (u.getRawUserInfo() != null) {
+                String[] ui = u.getRawUserInfo().split(":", 2);
+                user = percentDecode(ui[0]);
                 if (ui.length > 1) {
-                    pass = URLDecoder.decode(ui[1], StandardCharsets.UTF_8);
+                    pass = percentDecode(ui[1]);
                 }
             }
             String host = u.getHost();

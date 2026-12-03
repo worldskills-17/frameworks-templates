@@ -17,7 +17,7 @@ jobs:
         git clone --depth 1 http://${GIT_USER}:${GIT_PASS}@gitea:3000/${{ github.repository }}.git .
         git checkout ${{ github.sha }}
 
-    # PIP_INDEX_URL / PIP_TRUSTED_HOST point at the offline PyPI mirror (devpi).
+    # MAVEN_MIRROR points at the offline Maven mirror (Nexus).
     - name: Build the Docker image
       id: build
       continue-on-error: true

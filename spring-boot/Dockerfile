@@ -1,6 +1,6 @@
 # spring-boot - multi-stage Maven build. MAVEN_MIRROR points at the offline Nexus
 # Maven proxy during competition builds; defaults to Maven Central for local ones.
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10-eclipse-temurin-25 AS build
 ARG MAVEN_MIRROR=https://repo.maven.apache.org/maven2
 WORKDIR /app
 # Point Maven at the mirror (a Nexus proxy of Maven Central when offline).
@@ -11,7 +11,7 @@ RUN mvn -B -s /root/.m2/settings.xml dependency:go-offline -DskipTests || true
 COPY src ./src
 RUN mvn -B -s /root/.m2/settings.xml package -DskipTests
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 COPY --from=build /app/target/app.jar /app/app.jar
 EXPOSE 80

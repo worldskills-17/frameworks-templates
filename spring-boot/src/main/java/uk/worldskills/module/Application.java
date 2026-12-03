@@ -2,7 +2,7 @@ package uk.worldskills.module;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 
 // DataSourceAutoConfiguration is excluded so the app boots even with NO database
 // configured. The optional database is opened manually in AppController from the
