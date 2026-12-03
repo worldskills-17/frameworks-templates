@@ -9,7 +9,6 @@ package main
 
 import (
 	"database/sql"
-	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -17,7 +16,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 	_ "github.com/lib/pq"
 )
 
@@ -51,11 +50,16 @@ func openDB() (*sql.DB, string) {
 		}
 		return db, "postgres"
 	case "mysql":
-		// go-sql-driver DSN form: user:pass@tcp(host:port)/dbname
-		pw, _ := u.User.Password()
-		dbname := strings.TrimPrefix(u.Path, "/")
-		dsn := fmt.Sprintf("%s:%s@tcp(%s)/%s", u.User.Username(), pw, u.Host, dbname)
-		db, err := sql.Open("mysql", dsn)
+		// go-sql-driver has its own DSN form (user:pass@tcp(host:port)/dbname);
+		// mysql.Config writes it from the URL parts, whatever the password holds.
+		cfg := mysql.NewConfig()
+		cfg.User = u.User.Username()
+		cfg.Passwd, _ = u.User.Password()
+		cfg.Net = "tcp"
+		cfg.Addr = u.Host
+		cfg.DBName = strings.TrimPrefix(u.Path, "/")
+		cfg.ParseTime = true // DATETIME / TIMESTAMP columns scan into time.Time
+		db, err := sql.Open("mysql", cfg.FormatDSN())
 		if err != nil {
 			log.Printf("mysql open error: %v", err)
 			return nil, "error"
