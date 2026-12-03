@@ -1,6 +1,6 @@
 # fastapi - Python app. PIP_INDEX_URL points at the offline PyPI mirror (devpi)
 # during competition builds; defaults to PyPI for local/online builds.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ARG PIP_INDEX_URL=https://pypi.org/simple/
 ARG PIP_TRUSTED_HOST=
