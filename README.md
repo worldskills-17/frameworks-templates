@@ -27,7 +27,7 @@ Pre-configured framework templates for offline competition environments.
 - **codeigniter** - CodeIgniter 4.7
 - **yii** - Yii 2.0 (PHP 8.4)
 
-### Other languages (`extended/`)
+### Other languages
 - **django** - A minimal Django project on gunicorn, optional MySQL / PostgreSQL
 - **fastapi** - FastAPI on uvicorn, optional MySQL / PostgreSQL
 - **flask** - Flask 3.1 on gunicorn, pages in Jinja templates, optional MySQL / PostgreSQL
