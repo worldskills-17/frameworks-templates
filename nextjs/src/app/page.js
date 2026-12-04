@@ -5,7 +5,8 @@ export default function Home() {
         Next.js - It works!
       </h1>
       <p style={{ marginTop: '1rem', color: '#666' }}>
-        Your Next.js application is running successfully.
+        Your Next.js application is running successfully. Database status:{' '}
+        <a href="/db-status/" style={{ textDecoration: 'underline' }}>/db-status/</a>
       </p>
     </div>
   );
