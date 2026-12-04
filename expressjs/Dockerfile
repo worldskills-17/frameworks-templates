@@ -1,4 +1,4 @@
-FROM node:24
+FROM node:26
 
 # Configure npm registry for Verdaccio cache
 ARG NPM_REGISTRY=http://verdaccio:4873

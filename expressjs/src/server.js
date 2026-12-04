@@ -2,6 +2,7 @@
 // so a dotenv.config() call here would run after app.js is imported)
 import 'dotenv/config';
 import app from './app.js';
+import { engine } from './db.js';
 
 const port = process.env.PORT || 80;
 
@@ -10,5 +11,5 @@ app.listen(port, '0.0.0.0', (error) => {
     if (error) {
         throw error;
     }
-    console.log(`Listening on http://localhost:${port}`);
+    console.log(`Listening on http://localhost:${port} (database: ${engine})`);
 });
