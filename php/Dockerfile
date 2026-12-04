@@ -1,4 +1,4 @@
-FROM php:8.3-apache
+FROM php:8.5-apache
 
 # NOTE: per-repo build args (DB_*, APP_URL) are declared right before first
 # use, not here - early declaration would bust the layer cache for every new
@@ -33,11 +33,20 @@ ARG DB_USERNAME
 ARG DB_PASSWORD
 ARG DB_HOST
 ARG APP_URL
+# Engine-aware: default to mysql:3306 so unset (mysql) builds are unchanged; the
+# workflow passes pgsql/5432 for PostgreSQL modules
+ARG DB_CONNECTION=mysql
+ARG DB_PORT=3306
 
-# Set database environment variables (read by PHP via getenv())
+# Set database environment variables (read by PHP via getenv()). The server
+# sets the same names again when it starts the container (a marking copy
+# points them at its own database), and those values win.
 ENV DB_HOST=${DB_HOST}
+ENV DB_PORT=${DB_PORT}
+ENV DB_CONNECTION=${DB_CONNECTION}
 ENV DB_NAME=${DB_NAME}
 ENV DB_USER=${DB_USERNAME}
+ENV DB_USERNAME=${DB_USERNAME}
 ENV DB_PASSWORD=${DB_PASSWORD}
 ENV APP_URL=${APP_URL}
 

@@ -1,10 +1,10 @@
 # PHP Template
 
-A vanilla PHP template for WorldSkills UK competitions. This template provides a minimal PHP 8.3 + Apache environment for building web applications and APIs.
+A vanilla PHP template for WorldSkills UK competitions. This template provides a minimal PHP 8.5 + Apache environment for building web applications and APIs.
 
 ## Features
 
-- **PHP 8.3** with Apache
+- **PHP 8.5** with Apache
 - **MySQL** and **PostgreSQL** database support (PDO, MySQLi, pgsql)
 - **Docker** containerized deployment
 - **CI/CD** with GitHub Actions
@@ -50,10 +50,9 @@ $pdo = new PDO($dsn, getenv('DB_USER'), getenv('DB_PASSWORD'),
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 ```
 
-Three things that cause an `Access denied for user ''@'...'` error:
+Two things that cause an `Access denied for user ''@'...'` error:
 
-- **Use `getenv()`, not `$_ENV`.** In the official PHP image `$_ENV` is empty (`variables_order` does not include `E`), so `$_ENV['DB_USER']` returns nothing. `$_SERVER` does not hold these variables either.
-- **The variable is `DB_USER`, not `DB_USERNAME`.** `DB_USERNAME` is only the name of the build argument; inside the container it is exposed as `DB_USER`.
+- **Use `getenv()`.** `$_SERVER` does not hold these variables, and `$_ENV` holds them only while PHP runs without a `php.ini` (as this image does); with the production `php.ini` it is empty. `getenv()` works in every case.
 - **Do not add hardcoded fallbacks** (`?: 'myuser'`). If a variable is missing you want the error, not a silent connection with the wrong credentials. For local development pass the variables to the container instead (see Local Development).
 
 ## Directory Structure
@@ -98,11 +97,12 @@ echo json_encode([
 
 ## Environment Variables
 
-Set automatically by the platform when your repository is built. Read them with `getenv()`:
+Set by the platform: built into the image, and set again when the container starts (the values
+used for marking point at the marking copy of your database). Read them with `getenv()`:
 
 - `DB_HOST` - hostname of the database server (MySQL or PostgreSQL, as chosen for the module)
 - `DB_NAME` - the database created for this module
-- `DB_USER` - database user
+- `DB_USER` - database user (`DB_USERNAME` holds the same value)
 - `DB_PASSWORD` - database password
 - `DB_CONNECTION` - `mysql` or `pgsql`
 - `DB_PORT` - `3306` or `5432`
@@ -127,20 +127,21 @@ The database variables only exist inside the platform's container. On your own m
 
 ```bash
 # Start PHP built-in server with the variables set for this shell
-DB_HOST=<host> DB_NAME=<database> DB_USER=<user> DB_PASSWORD=<password> php -S localhost:8000
+DB_CONNECTION=<mysql|pgsql> DB_HOST=<host> DB_PORT=<port> DB_NAME=<database> DB_USER=<user> DB_PASSWORD=<password> php -S localhost:8000
 
 # Or use Docker, passing the database variables yourself
 docker build -t php-app .
 docker run -p 8080:80 \
-  -e DB_HOST=<host> -e DB_NAME=<database> -e DB_USER=<user> -e DB_PASSWORD=<password> \
+  -e DB_CONNECTION=<mysql|pgsql> -e DB_HOST=<host> -e DB_PORT=<port> \
+  -e DB_NAME=<database> -e DB_USER=<user> -e DB_PASSWORD=<password> \
   php-app
 ```
 
 ## Installed PHP Extensions
 
 - PDO
-- PDO_MySQL
-- MySQLi
+- PDO_MySQL and MySQLi (MySQL)
+- PDO_PGSQL and PgSQL (PostgreSQL)
 
 ## Apache Configuration
 
