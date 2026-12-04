@@ -1,0 +1,13 @@
+{
+    "name": "tasks/vanilla-php-node",
+    "description": "PHP packages for the PHP tasks: mongodb/mongodb (MongoDB client). MySQL and PostgreSQL need no package (PDO). Add the packages your tasks need here.",
+    "type": "project",
+    "require": {
+        "php": ">=8.4",
+        "ext-mongodb": "^2.5",
+        "mongodb/mongodb": "^2.5.2"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

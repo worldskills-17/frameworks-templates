@@ -2,3 +2,5 @@
 .gitea
 .github
 README.md
+node_modules
+vendor

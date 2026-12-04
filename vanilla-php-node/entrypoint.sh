@@ -37,6 +37,8 @@ cd /var/www/html
 for task in */; do
     task="${task%/}"
     [ "$task" = "*" ] && break
+    # Installed packages, not tasks
+    case "$task" in vendor|node_modules) continue ;; esac
     if [ -f "$task/server.js" ]; then
         echo "Task '$task': self-contained Node app on internal port $port (whole /$task/ proxied)"
         start_node "/var/www/html/$task" "$port"

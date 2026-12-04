@@ -8,18 +8,48 @@
 #   - <task>/node/server.js   -> started by the entrypoint on an internal port,
 #                                reverse-proxied at /<task>/node/
 #
-# No database, no build args - tasks are self-contained by design.
+# Database (optional): the server gives the module's connection as environment
+# variables when it starts the container (DB_* for MySQL / PostgreSQL, MONGO_*
+# for MongoDB), so nothing about the database is built into the image. The
+# drivers for every engine are installed: PHP extensions below, the Node and
+# PHP client packages from package.json / composer.json (they also put those
+# packages into the competition's mirrors).
+#
+# Build args: only the shared mirror addresses (NPM_REGISTRY, COMPOSER_PROXY).
 
 # Node runtime (binaries only) - grafted onto the PHP image below
-FROM node:22-bookworm-slim AS node-runtime
+FROM node:26-trixie-slim AS node-runtime
 
-FROM php:8.3-apache
+FROM php:8.5-apache
 
-# Node binary + npm (npm only needed if a task brings dependencies)
+# Node binary + npm
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-runtime /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+# PHP database drivers: pdo_mysql + mysqli (MySQL), pdo_pgsql + pgsql
+# (PostgreSQL), mongodb (MongoDB); Composer for the PHP client packages
+# (retry on transient CDN errors; quiet output)
+RUN export DEBIAN_FRONTEND=noninteractive \
+    && for i in 1 2 3; do \
+        apt-get update -qq && apt-get install -qq -y \
+            libpq-dev libssl-dev pkg-config unzip git curl > /dev/null \
+        && break; \
+        [ "$i" = "3" ] && exit 1; \
+        sleep $((i*5)); \
+    done \
+    && docker-php-ext-install pdo_mysql mysqli pdo_pgsql pgsql > /dev/null 2>&1 \
+    && for i in 1 2 3; do \
+        pecl install mongodb-2.5.10 > /dev/null && break; \
+        [ "$i" = "3" ] && exit 1; \
+        sleep $((i*5)); \
+    done \
+    && docker-php-ext-enable mongodb \
+    && rm -rf /tmp/pear \
+    && curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin/ --filename=composer --quiet \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 # rewrite: per-task .htaccess routers (php -S router.php equivalent)
 # proxy/proxy_http: route Node tasks to their servers
@@ -29,10 +59,39 @@ RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # Must be a zz- conf AND start with "DirectoryIndex disabled": DirectoryIndex
 # directives in the same context CONCATENATE, so without the reset the image's
 # docker-php.conf entries (index.php first) stay ahead of ours.
+# The installed packages (vendor/, node_modules/) and their manifests are not
+# served.
 RUN a2enmod rewrite proxy proxy_http \
     && sed -i 's/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf \
     && printf 'DirectoryIndex disabled\nDirectoryIndex index.html index.php /task-view.php\n' > /etc/apache2/conf-available/zz-task-view.conf \
-    && a2enconf zz-task-view
+    && printf '<DirectoryMatch "^/var/www/html/(vendor|node_modules)(/|$)">\n    Require all denied\n</DirectoryMatch>\n<FilesMatch "^(composer\\.(json|lock)|package(-lock)?\\.json|\\.npmrc)$">\n    Require all denied\n</FilesMatch>\n' > /etc/apache2/conf-available/zz-packages.conf \
+    && a2enconf zz-task-view zz-packages
+
+WORKDIR /var/www/html
+
+# PHP client packages (composer.json / composer.lock): vendor/autoload.php
+COPY composer.json composer.lock* ./
+# secure-http disabled for the internal HTTP mirror (Packeton on the Docker network)
+ARG COMPOSER_PROXY
+RUN if [ -n "$COMPOSER_PROXY" ]; then \
+        composer config --global repo.packagist composer "$COMPOSER_PROXY" && \
+        composer config --global secure-http false; \
+    fi && \
+    for i in 1 2 3; do \
+        composer install --no-interaction --prefer-dist --quiet && break; \
+        [ "$i" = "3" ] && exit 1; \
+        sleep $((i*5)); \
+    done
+
+# Node packages (package.json / package-lock.json): node_modules/ here is found
+# by require / import from every task folder
+COPY package.json package-lock.json* ./
+ARG NPM_REGISTRY
+RUN if [ -n "$NPM_REGISTRY" ]; then \
+        npm config set registry "$NPM_REGISTRY" && \
+        npm config set strict-ssl false; \
+    fi && \
+    for i in 1 2 3; do npm install --loglevel error --no-fund --no-audit && break; [ "$i" = "3" ] && exit 1; sleep $((i*3)); done
 
 COPY . /var/www/html/
 RUN chown -R www-data:www-data /var/www/html \

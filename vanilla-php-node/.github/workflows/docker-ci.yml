@@ -23,9 +23,14 @@ jobs:
       continue-on-error: true
       env:
         DOMAIN: ${{ secrets.DOMAIN }}
+        NPM_REGISTRY: ${{ secrets.NPM_REGISTRY_URL }}
+        COMPOSER_PROXY: ${{ secrets.COMPOSER_PROXY_URL }}
       run: |
+        # The database connection is given when the container starts, not at build
         DOCKER_BUILDKIT=0 docker build \
           --network traefik-network \
+          --build-arg NPM_REGISTRY=${NPM_REGISTRY} \
+          --build-arg COMPOSER_PROXY=${COMPOSER_PROXY} \
           . --file Dockerfile --tag git.${DOMAIN}/${{ github.repository }}:latest
 
     - name: Build error page on failure

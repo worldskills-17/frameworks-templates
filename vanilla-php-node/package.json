@@ -1,0 +1,10 @@
+{
+    "name": "tasks",
+    "private": true,
+    "description": "Node packages for the Node tasks: the database drivers mysql2 (MySQL), pg (PostgreSQL) and mongodb (MongoDB). Add the packages your tasks need here.",
+    "dependencies": {
+        "mongodb": "^7.10.0",
+        "mysql2": "^3.26.1",
+        "pg": "^8.23.1"
+    }
+}

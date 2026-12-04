@@ -2,7 +2,7 @@
 // Landing page - lists task folders in this repo with links.
 // Replaced automatically as tasks are added; safe to customise or delete.
 $tasks = array_filter(glob('*'), function ($f) {
-    return is_dir($f) && !in_array($f, ['css', 'js', 'img', 'assets']);
+    return is_dir($f) && !in_array($f, ['css', 'js', 'img', 'assets', 'vendor', 'node_modules']);
 });
 sort($tasks);
 ?>
