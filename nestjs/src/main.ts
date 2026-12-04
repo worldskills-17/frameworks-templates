@@ -1,6 +1,14 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 
+// Local development: load .env when present (gitignored). In the container the
+// server sets the variables; values already in the environment take precedence.
+try {
+  process.loadEnvFile();
+} catch {
+  // no .env file
+}
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors();
