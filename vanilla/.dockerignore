@@ -1,0 +1,11 @@
+# The Dockerfile copies the whole repository into the nginx web root, so anything
+# not excluded here is served by the module site. .git holds the clone's remote
+# address, which carries the build's sign-in, and must never be served.
+.git
+.gitea
+.github
+.dockerignore
+Dockerfile
+.npmrc
+README.md
+.DS_Store
