@@ -14,6 +14,9 @@ if [ ! -f storage/oauth-private.key ] || [ ! -f storage/oauth-public.key ]; then
 fi
 chown www-data:www-data storage/oauth-*.key 2>/dev/null || true
 chmod 600 storage/oauth-*.key 2>/dev/null || true
+# Apache (www-data) must read .env, also when it was replaced from outside
+# the image (a marking copy's settings file)
+chown www-data:www-data .env 2>/dev/null || true
 php artisan config:clear 2>/dev/null || true
 php artisan route:clear 2>/dev/null || true
 php artisan view:clear 2>/dev/null || true
@@ -24,24 +27,64 @@ php artisan view:clear 2>/dev/null || true
 # migration (or changes seed data) sees it work locally via migrate:fresh,
 # while the deployed schema silently stays stale. Detect that here by hashing
 # database/migrations + database/seeders and comparing against hashes stored
-# in ws_migration_hashes (visible in phpMyAdmin). On drift: rebuild the
+# in ws_migration_hashes (visible in the database tool). On drift: rebuild the
 # schema from scratch and reseed - the same thing the competitor does locally.
 
-DB_HOST_VAL=$(grep -m1 '^DB_HOST=' .env | cut -d= -f2-)
-DB_NAME_VAL=$(grep -m1 '^DB_DATABASE=' .env | cut -d= -f2-)
-DB_USER_VAL=$(grep -m1 '^DB_USERNAME=' .env | cut -d= -f2-)
-DB_PASS_VAL=$(grep -m1 '^DB_PASSWORD=' .env | cut -d= -f2-)
-export WS_DB_HOST="$DB_HOST_VAL" WS_DB_NAME="$DB_NAME_VAL" WS_DB_USER="$DB_USER_VAL" WS_DB_PASS="$DB_PASS_VAL"
+# The connection as Laravel resolves it: an environment variable (the
+# server's run-time settings) wins over .env. MySQL or PostgreSQL alike.
+cat > /tmp/ws-db.php << 'PHPEOF'
+<?php
+function ws_db_settings(): array
+{
+    $file = [];
+    foreach (@file('/var/www/html/.env', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+        if (!preg_match('/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/', $line, $m)) {
+            continue;
+        }
+        $v = trim($m[2]);
+        if ($v !== '' && ($v[0] === '"' || $v[0] === "'")) {
+            $end = strrpos($v, $v[0]);
+            $inner = $end > 0 ? substr($v, 1, $end - 1) : substr($v, 1);
+            $v = $v[0] === '"' ? str_replace(['\\"', '\\\\'], ['"', '\\'], $inner) : $inner;
+        } else {
+            $v = trim(preg_replace('/\s+#.*$/', '', $v));
+        }
+        $file[$m[1]] = $v;
+    }
+    $get = static fn (string $k): string => getenv($k) !== false ? getenv($k) : ($file[$k] ?? '');
+    return [
+        'driver' => $get('DB_CONNECTION') === 'pgsql' ? 'pgsql' : 'mysql',
+        'host' => $get('DB_HOST'), 'port' => $get('DB_PORT'), 'database' => $get('DB_DATABASE'),
+        'username' => $get('DB_USERNAME'), 'password' => $get('DB_PASSWORD'),
+    ];
+}
+
+function ws_pdo(): PDO
+{
+    $c = ws_db_settings();
+    $dsn = $c['driver'] . ':host=' . $c['host'] . ';dbname=' . $c['database'];
+    if ($c['port'] !== '') {
+        $dsn .= ';port=' . $c['port'];
+    }
+    return new PDO($dsn, $c['username'], $c['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]);
+}
+
+function ws_has_table(PDO $pdo, string $table): bool
+{
+    $schema = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'current_schema()' : 'DATABASE()';
+    $q = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = $schema AND table_name = ?");
+    $q->execute([$table]);
+    return (bool) $q->fetchColumn();
+}
+PHPEOF
 
 cat > /tmp/ws-drift-check.php << 'PHPEOF'
 <?php
 // Prints exactly one state: WS_NO_DB | WS_FIRST_BOOT | WS_ADOPT | WS_DRIFT | WS_CLEAN
+require '/tmp/ws-db.php';
 try {
-    $pdo = new PDO(
-        'mysql:host=' . getenv('WS_DB_HOST') . ';dbname=' . getenv('WS_DB_NAME'),
-        getenv('WS_DB_USER'), getenv('WS_DB_PASS'),
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]
-    );
+    $pdo = ws_pdo();
 } catch (Throwable $e) { echo "WS_NO_DB\n"; exit(0); }
 
 $mig = [];
@@ -53,8 +96,8 @@ $s = '';
 foreach ($sf as $f) { $s .= basename($f) . ':' . hash_file('sha256', $f) . ';'; }
 $seedHash = hash('sha256', $s);
 
-if (!$pdo->query("SHOW TABLES LIKE 'migrations'")->fetchAll()) { echo "WS_FIRST_BOOT\n"; exit(0); }
-if (!$pdo->query("SHOW TABLES LIKE 'ws_migration_hashes'")->fetchAll()) { echo "WS_ADOPT\n"; exit(0); }
+if (!ws_has_table($pdo, 'migrations')) { echo "WS_FIRST_BOOT\n"; exit(0); }
+if (!ws_has_table($pdo, 'ws_migration_hashes')) { echo "WS_ADOPT\n"; exit(0); }
 
 $stored = [];
 foreach ($pdo->query('SELECT filename, hash FROM ws_migration_hashes') as $r) {
@@ -75,12 +118,9 @@ PHPEOF
 cat > /tmp/ws-drift-store.php << 'PHPEOF'
 <?php
 // Record current migration/seeder hashes; failures are non-fatal.
+require '/tmp/ws-db.php';
 try {
-    $pdo = new PDO(
-        'mysql:host=' . getenv('WS_DB_HOST') . ';dbname=' . getenv('WS_DB_NAME'),
-        getenv('WS_DB_USER'), getenv('WS_DB_PASS'),
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]
-    );
+    $pdo = ws_pdo();
     $mig = [];
     foreach (glob('database/migrations/*.php') as $f) {
         $mig[basename($f, '.php')] = hash_file('sha256', $f);

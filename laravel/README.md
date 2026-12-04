@@ -9,12 +9,15 @@
 
 ## This template
 
-Laravel 13 on PHP 8.4 with MySQL auto-configuration (database credentials and `APP_URL` are set
-when the image is built), Passport API authentication (`auth:api` guard; signing keys are
-generated when the container starts) and roles and permissions (spatie/laravel-permission 8,
-`HasRoles` on the `User` model). Migrations and seeders run automatically on deploy; editing an
-already-deployed migration or a seeder rebuilds the database (`migrate:fresh --seed`). Tests use
-Pest 5. Local development needs PHP 8.4 and Composer 2.
+Laravel 13 on PHP 8.5 with the module's database configured automatically: MySQL or PostgreSQL,
+as chosen for the module (`DB_CONNECTION`, the connection details and `APP_URL` are written to
+`.env` when the image is built; the values the server sets when the container starts win over
+`.env`). Passport API authentication (`auth:api` guard; signing keys are generated when the
+container starts) and roles and permissions (spatie/laravel-permission 8, `HasRoles` on the `User`
+model). Migrations and seeders run automatically on deploy; editing an already-deployed migration
+or a seeder rebuilds the database (`migrate:fresh --seed`). Front-end assets are built with Vite 8
+and Tailwind CSS 4 on Node.js 26. Tests use Pest 5. Local development needs PHP 8.4 or later and
+Composer 2.
 
 ## About Laravel
 
