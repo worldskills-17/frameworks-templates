@@ -21,13 +21,7 @@ $config = [
                 ],
             ],
         ],
-        'db' => [
-            'class' => 'yii\db\Connection',
-            'dsn' => $_ENV['DB_DSN'] ?? getenv('DB_DSN') ?: 'mysql:host=localhost;dbname=yii2basic',
-            'username' => $_ENV['DB_USERNAME'] ?? getenv('DB_USERNAME') ?: 'root',
-            'password' => $_ENV['DB_PASSWORD'] ?? getenv('DB_PASSWORD') ?: '',
-            'charset' => 'utf8mb4',
-        ],
+        'db' => require __DIR__ . '/db.php',
     ],
     'params' => [],
 ];

@@ -1,10 +1,11 @@
-FROM php:8.4-apache
+FROM php:8.5-apache
 
 # NOTE: per-repo build args (DB_*, APP_URL) are declared right before first
 # use, not here - early declaration would bust the heavy layer cache for
 # every new module repo (classic builder folds ARG values into RUN cache keys).
 
-# Install system dependencies (retry on transient CDN errors; quiet output)
+# Install system dependencies (retry on transient CDN errors; quiet output).
+# Database drivers: pdo_mysql (MySQL) and pdo_pgsql (PostgreSQL).
 RUN export DEBIAN_FRONTEND=noninteractive \
     && for i in 1 2 3; do \
         apt-get update -qq && apt-get install -qq -y \
@@ -63,10 +64,13 @@ RUN if [ -n "$COMPOSER_PROXY" ]; then \
         composer config --global disable-tls true; \
     fi && \
     for i in 1 2 3; do \
-        composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --quiet && break; \
+        composer install --optimize-autoloader --no-interaction --prefer-dist --quiet && break; \
         [ "$i" = "3" ] && exit 1; \
         sleep $((i*5)); \
     done
+# NOTE: dev dependencies are kept on purpose: this build is what brings them
+# into the competition's Composer mirror, and a `composer install` on a
+# station installs require-dev too. They are not loaded in production.
 
 # Copy application code
 COPY . .
@@ -78,20 +82,24 @@ ARG DB_USERNAME
 ARG DB_PASSWORD
 ARG DB_HOST
 ARG APP_URL
+# Engine-aware: default to mysql:3306 so unset (mysql) builds are unchanged; the
+# workflow passes pgsql/5432 for PostgreSQL modules. config/db.php builds the
+# DSN from these names when the app starts, and the server's run-time
+# environment wins over .env (a marking copy also rewrites the keys below).
+ARG DB_CONNECTION=mysql
+ARG DB_PORT=3306
 
 # Create .env with database config (file is gitignored so must be generated at build time)
-RUN printf "YII_ENV=prod\nYII_DEBUG=false\nDB_DSN=mysql:host=%s;dbname=%s\nDB_USERNAME=%s\nDB_PASSWORD=%s\n" \
-    "${DB_HOST}" "${DB_NAME}" "${DB_USERNAME}" "${DB_PASSWORD}" > .env
+RUN printf "YII_ENV=prod\nYII_DEBUG=false\nDB_CONNECTION=%s\nDB_HOST=%s\nDB_PORT=%s\nDB_NAME=%s\nDB_USERNAME=%s\nDB_PASSWORD=%s\n" \
+    "${DB_CONNECTION}" "${DB_HOST}" "${DB_PORT}" "${DB_NAME}" "${DB_USERNAME}" "${DB_PASSWORD}" > .env
 
 # Set proper permissions
 RUN chown -R www-data:www-data /var/www/html \
     && chmod -R 775 /var/www/html/runtime \
     && chmod -R 775 /var/www/html/web/assets
 
-# Set database environment variables (read by config/web.php)
-ENV DB_DSN="mysql:host=${DB_HOST};dbname=${DB_NAME}"
-ENV DB_USERNAME=${DB_USERNAME}
-ENV DB_PASSWORD=${DB_PASSWORD}
+# No database ENV here: a value baked into the image would win over .env and
+# could not follow the engine (config/db.php reads the run-time environment)
 ENV APP_URL=${APP_URL}
 
 ENV YII_ENV=prod

@@ -4,6 +4,10 @@
 
 echo "=== Yii2 Container Starting ==="
 
+# Apache (www-data) must read .env, also when it was replaced from outside
+# the image (a marking copy's settings file)
+[ -f /var/www/html/.env ] && chown www-data:www-data /var/www/html/.env
+
 # Run migrations in background so Apache starts immediately
 (
     sleep 3
@@ -21,15 +25,37 @@ echo "=== Yii2 Container Starting ==="
     # already-deployed migration sees it work locally (migrate/fresh), while
     # the deployed schema silently stays stale. Detect that by hashing
     # migrations/*.php and comparing against hashes stored in
-    # ws_migration_hashes (visible in phpMyAdmin). On drift:
+    # ws_migration_hashes (visible in the database tool). On drift:
     # `yii migrate/fresh` rebuilds the schema from scratch.
+
+    # The app's own connection (config/db.php after .env is loaded, as
+    # web/index.php does), on MySQL or PostgreSQL alike
+    cat > /tmp/ws-db.php << 'PHPEOF'
+<?php
+function ws_pdo(): PDO
+{
+    require_once '/var/www/html/vendor/autoload.php';
+    Dotenv\Dotenv::createImmutable('/var/www/html')->safeLoad();
+    $db = require '/var/www/html/config/db.php';
+    return new PDO($db['dsn'], $db['username'], $db['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]);
+}
+
+function ws_has_table(PDO $pdo, string $table): bool
+{
+    $schema = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'current_schema()' : 'DATABASE()';
+    $q = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = $schema AND table_name = ?");
+    $q->execute([$table]);
+    return (bool) $q->fetchColumn();
+}
+PHPEOF
 
     cat > /tmp/ws-drift-check.php << 'PHPEOF'
 <?php
 // Prints exactly one state: WS_NO_DB | WS_FIRST_BOOT | WS_ADOPT | WS_DRIFT | WS_CLEAN
+require '/tmp/ws-db.php';
 try {
-    $pdo = new PDO(getenv('DB_DSN'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'),
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]);
+    $pdo = ws_pdo();
 } catch (Throwable $e) { echo "WS_NO_DB\n"; exit(0); }
 
 $mig = [];
@@ -37,8 +63,8 @@ foreach (glob('migrations/*.php') as $f) {
     $mig[basename($f, '.php')] = hash_file('sha256', $f);
 }
 
-if (!$pdo->query("SHOW TABLES LIKE 'migration'")->fetchAll()) { echo "WS_FIRST_BOOT\n"; exit(0); }
-if (!$pdo->query("SHOW TABLES LIKE 'ws_migration_hashes'")->fetchAll()) { echo "WS_ADOPT\n"; exit(0); }
+if (!ws_has_table($pdo, 'migration')) { echo "WS_FIRST_BOOT\n"; exit(0); }
+if (!ws_has_table($pdo, 'ws_migration_hashes')) { echo "WS_ADOPT\n"; exit(0); }
 
 $stored = [];
 foreach ($pdo->query('SELECT filename, hash FROM ws_migration_hashes') as $r) {
@@ -56,9 +82,9 @@ PHPEOF
     cat > /tmp/ws-drift-store.php << 'PHPEOF'
 <?php
 // Record current migration hashes; failures are non-fatal.
+require '/tmp/ws-db.php';
 try {
-    $pdo = new PDO(getenv('DB_DSN'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'),
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]);
+    $pdo = ws_pdo();
     $mig = [];
     foreach (glob('migrations/*.php') as $f) {
         $mig[basename($f, '.php')] = hash_file('sha256', $f);
@@ -73,9 +99,21 @@ try {
 } catch (Throwable $e) { fwrite(STDERR, 'hash store skipped: ' . $e->getMessage() . "\n"); }
 PHPEOF
 
+    # Run a yii command; on failure print its last lines (the reason) to the log
+    yii_step() {
+        local label="$1"; shift
+        if php yii "$@" --interactive=0 > /tmp/ws-yii.log 2>&1; then
+            echo "  $label completed"
+        else
+            echo "  [WARN] $label failed:"
+            tail -n 5 /tmp/ws-yii.log | sed 's/^/    /'
+        fi
+    }
+
     cd /var/www/html
     MAX_TRIES=30
     TRIES=0
+    STATE=""
     while [ $TRIES -lt $MAX_TRIES ]; do
         STATE=$(php /tmp/ws-drift-check.php 2>/dev/null | grep -oE 'WS_(FIRST_BOOT|ADOPT|DRIFT|CLEAN)' | head -1)
         if [ -n "$STATE" ]; then
@@ -83,17 +121,24 @@ PHPEOF
             if [ "$STATE" = "WS_DRIFT" ]; then
                 echo "  Schema drift detected (already-deployed migration changed)"
                 echo "  Rebuilding database..."
-                php yii migrate/fresh --interactive=0 2>/dev/null && echo "  Rebuild completed" || echo "  [WARN] migrate/fresh failed"
+                # migrate/fresh refuses to run (and still exits 0) when
+                # YII_ENV is prod, so this one command runs as dev
+                YII_ENV=dev yii_step "Rebuild" migrate/fresh
             else
-                php yii migrate --interactive=0 2>/dev/null && echo "  Migrations completed" || echo "  [WARN] Migration failed"
+                yii_step "Migrations" migrate
             fi
-            php /tmp/ws-drift-store.php 2>/dev/null
+            php /tmp/ws-drift-store.php
             break
         fi
         TRIES=$((TRIES + 1))
         [ $((TRIES % 10)) -eq 0 ] && echo "  Waiting for database... ($TRIES/$MAX_TRIES)"
         sleep 1
     done
+    if [ -z "$STATE" ]; then
+        # Still try once, so the log shows why the database cannot be reached
+        echo "  [WARN] Database not reachable after $MAX_TRIES attempts"
+        yii_step "Migrations" migrate
+    fi
 ) &
 
 echo "Starting Apache..."

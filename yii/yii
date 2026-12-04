@@ -4,10 +4,14 @@
  * Yii console bootstrap file.
  */
 
-defined('YII_DEBUG') or define('YII_DEBUG', filter_var(getenv('YII_DEBUG'), FILTER_VALIDATE_BOOLEAN));
-defined('YII_ENV') or define('YII_ENV', getenv('YII_ENV') ?: 'prod');
-
 require __DIR__ . '/vendor/autoload.php';
+
+// Load .env as web/index.php does (an environment variable wins over .env)
+Dotenv\Dotenv::createImmutable(__DIR__)->safeLoad();
+
+defined('YII_DEBUG') or define('YII_DEBUG', filter_var(getenv('YII_DEBUG') ?: ($_ENV['YII_DEBUG'] ?? false), FILTER_VALIDATE_BOOLEAN));
+defined('YII_ENV') or define('YII_ENV', getenv('YII_ENV') ?: ($_ENV['YII_ENV'] ?? 'prod'));
+
 require __DIR__ . '/vendor/yiisoft/yii2/Yii.php';
 
 $config = require __DIR__ . '/config/console.php';
