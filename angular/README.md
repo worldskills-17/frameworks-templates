@@ -1,6 +1,8 @@
 # AngularBase
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.4, with Tailwind CSS 4 (configured in `src/styles.css` via `@import 'tailwindcss';` and the PostCSS plugin in `.postcssrc.json`).
+This project was generated using [Angular CLI](https://github.com/angular/angular-cli) and is on Angular 22.3, with Tailwind CSS 4 (configured in `src/styles.css` via `@import 'tailwindcss';` and the PostCSS plugin in `.postcssrc.json`).
+
+Versions: Angular 22.3 (CLI and `@angular/build` 22.3), TypeScript 6.0 (the newest version Angular 22 accepts; TypeScript 7 is not supported yet), RxJS 7.8, Vitest 5 with jsdom 31, Tailwind CSS 4.3. The Docker build uses `node:26`; Angular 22 needs Node.js 22.22, 24.15 or 26.
 
 ## Development server
 
