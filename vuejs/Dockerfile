@@ -1,4 +1,4 @@
-FROM node:22-alpine as build-stage
+FROM node:26-alpine AS build-stage
 
 # Configure npm registry for Verdaccio cache
 ARG NPM_REGISTRY=http://verdaccio:4873
