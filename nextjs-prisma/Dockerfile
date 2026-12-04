@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:26-alpine
 
 # Accept database configuration as build arguments
 # NOTE: per-repo build args (DB_*) are declared right before first use, not
