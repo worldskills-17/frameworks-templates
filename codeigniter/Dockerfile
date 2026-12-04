@@ -1,10 +1,12 @@
-FROM php:8.4-apache
+FROM php:8.5-apache
 
 # NOTE: per-repo build args (DB_*, APP_URL) are declared right before first
 # use, not here - early declaration would bust the heavy layer cache for
 # every new module repo (classic builder folds ARG values into RUN cache keys).
 
-# Install system dependencies (retry on transient CDN errors; quiet output)
+# Install system dependencies (retry on transient CDN errors; quiet output).
+# Database drivers: mysqli (MySQL) and pgsql (PostgreSQL) for CodeIgniter's
+# MySQLi and Postgre drivers, plus the PDO drivers of both engines.
 RUN export DEBIAN_FRONTEND=noninteractive \
     && for i in 1 2 3; do \
         apt-get update -qq && apt-get install -qq -y \
@@ -15,7 +17,7 @@ RUN export DEBIAN_FRONTEND=noninteractive \
         sleep $((i*5)); \
     done \
     && curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin/ --filename=composer --quiet \
-    && docker-php-ext-install pdo pdo_pgsql pdo_mysql mysqli zip gd intl > /dev/null 2>&1 \
+    && docker-php-ext-install pdo pdo_pgsql pdo_mysql mysqli pgsql zip gd intl > /dev/null 2>&1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -42,10 +44,14 @@ RUN if [ -n "$COMPOSER_PROXY" ]; then \
         composer config --global secure-http false; \
     fi && \
     for i in 1 2 3; do \
-        composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --quiet && break; \
+        composer install --optimize-autoloader --no-interaction --prefer-dist --quiet && break; \
         [ "$i" = "3" ] && exit 1; \
         sleep $((i*5)); \
     done
+# NOTE: dev dependencies are kept on purpose. Seeders use fakerphp/faker
+# (require-dev), so `php spark db:seed` on deploy needs it, and this build is
+# what brings the dev packages into the competition's Composer mirror (a
+# `composer install` on a station installs require-dev too).
 
 # Copy application code
 COPY . .
@@ -57,12 +63,25 @@ ARG DB_USERNAME
 ARG DB_PASSWORD
 ARG DB_HOST
 ARG APP_URL
+# Engine-aware: default to mysql:3306 so unset (mysql) builds are unchanged; the
+# workflow passes pgsql/5432 for PostgreSQL modules. The entrypoint sets the
+# driver again from the run-time environment (a marking copy rewrites the
+# connection lines of .env, not the driver).
+ARG DB_CONNECTION=mysql
+ARG DB_PORT=3306
 
 # Force correct values in .env (overrides any competitor changes)
-RUN sed -i "s|^database.default.database =.*|database.default.database = ${DB_NAME}|" .env && \
+RUN case "$DB_CONNECTION" in \
+        pgsql) DB_DRIVER=Postgre; DB_CHARSET=utf8 ;; \
+        *) DB_DRIVER=MySQLi; DB_CHARSET=utf8mb4 ;; \
+    esac && \
+    sed -i "s|^database.default.database =.*|database.default.database = ${DB_NAME}|" .env && \
     sed -i "s|^database.default.username =.*|database.default.username = ${DB_USERNAME}|" .env && \
     sed -i "s|^database.default.password =.*|database.default.password = ${DB_PASSWORD}|" .env && \
     sed -i "s|^database.default.hostname =.*|database.default.hostname = ${DB_HOST}|" .env && \
+    sed -i "s|^database.default.DBDriver =.*|database.default.DBDriver = ${DB_DRIVER}|" .env && \
+    sed -i "s|^database.default.charset =.*|database.default.charset = ${DB_CHARSET}|" .env && \
+    sed -i "s|^database.default.port =.*|database.default.port = ${DB_PORT}|" .env && \
     sed -i "s|^app.baseURL =.*|app.baseURL = '${APP_URL}'|" .env
 
 # Set proper permissions for writable directory
