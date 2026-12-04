@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:26-alpine
 
 # NOTE: per-repo build args (DB_*) are declared right before first use, not
 # here - early declaration would bust the npm/prisma layer cache for every
