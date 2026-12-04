@@ -10,14 +10,22 @@ export default defineConfig({
 		tailwindcss(),
 		sveltekit({
 			// SvelteKit 3 replaced `$lib` with `#lib` (package.json "imports"); the alias keeps
-			// existing `$lib/...` imports working as well
+			// existing `$lib/...` imports working as well. SvelteKit 3.4 deprecates this option
+			// and prints a notice at build time: the build still succeeds.
 			alias: {
 				$lib: 'src/lib'
 			},
-			// SPA fallback: nginx serves index.html for any path that is not a prerendered file
+			// SPA fallback for paths that are not a prerendered file (nginx.conf serves it).
+			// Not index.html: that is the prerendered home page, which the fallback would overwrite.
 			adapter: adapter({
-				fallback: 'index.html'
-			})
+				fallback: '200.html'
+			}),
+			// Every page is prerendered (src/routes/+layout.js), but a route with a parameter
+			// (e.g. /items/[id]) that no page links to cannot be: leave it to the fallback page
+			// and the client-side router instead of failing the build
+			prerender: {
+				handleUnseenRoutes: 'ignore'
+			}
 		}),
 		devtoolsJson()
 	],

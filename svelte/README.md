@@ -4,16 +4,22 @@ Everything you need to build a Svelte project, powered by [`sv`](https://github.
 
 ## Versions
 
-- SvelteKit 3 (`@sveltejs/kit` 3.1) with Svelte 5.57, static adapter 4
+- SvelteKit 3 (`@sveltejs/kit` 3.4) with Svelte 5.60, static adapter 4
 - Vite 8, Vitest 5 (browser mode via Playwright), Tailwind CSS 4.3
-- ESLint 10 (flat config), Prettier 3.9
-- Node.js 22.17 or newer (the Docker build uses `node:24`)
+- ESLint 10 (flat config), Prettier 3.10
+- Node.js 22.17 or newer (the Docker build uses `node:26`)
 
 SvelteKit 3 notes:
 
 - Project configuration lives in `vite.config.js` (options passed to `sveltekit()`); `svelte.config.js` is no longer read.
-- Import from `src/lib` with `#lib` (declared under `imports` in `package.json`), e.g. `import x from '#lib/x.js'`. `$lib` still works through an alias in `vite.config.js`.
+- Import from `src/lib` with `#lib` (declared under `imports` in `package.json`), e.g. `import x from '#lib/x.js'`. `$lib` still works through an alias in `vite.config.js`; SvelteKit 3.4 deprecates that option and prints a notice during the build (the build still succeeds).
 - `$app/stores` is removed; use `$app/state`.
+
+The static adapter prerenders every page it can reach (`src/routes/+layout.js`) and writes a fallback page,
+`200.html`. A route with a parameter that no page links to (for example `src/routes/items/[id]/+page.svelte`) is not
+prerendered and does not fail the build (`handleUnseenRoutes: 'ignore'` in `vite.config.js`). nginx serves a
+prerendered page when one exists and the fallback for any other path, so the client-side router renders the rest
+(for example `/items/42`).
 
 ## Creating a project
 
