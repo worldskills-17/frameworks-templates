@@ -26,7 +26,7 @@ jobs:
         NPM_REGISTRY: ${{ secrets.NPM_REGISTRY_URL || 'http://verdaccio:4873' }}
         DATABASE_URL: ${{ secrets.DATABASE_URL }}
       run: |
-        DOCKER_BUILDKIT=0 docker build \
+        DOCKER_BUILDKIT=0 docker build --force-rm \
           --network traefik-network \
           --build-arg NPM_REGISTRY=${NPM_REGISTRY} \
           --build-arg DATABASE_URL="${DATABASE_URL}" \
@@ -43,7 +43,7 @@ jobs:
         FROM nginx:alpine
         RUN echo '<html><head><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;background:#1a1a2e;color:#fff}.container{text-align:center;padding:2rem;border-radius:10px;background:#16213e;box-shadow:0 0 20px rgba(0,0,0,0.5)}h1{color:#e94560;margin:0 0 1rem}p{color:#a0a0a0}</style></head><body><div class="container"><h1>Build Failed</h1><p>Check Gitea Actions for build errors</p></div></body></html>' > /usr/share/nginx/html/index.html
         EOF
-        DOCKER_BUILDKIT=0 docker build . --tag git.${DOMAIN}/${{ github.repository }}:latest
+        DOCKER_BUILDKIT=0 docker build --force-rm . --tag git.${DOMAIN}/${{ github.repository }}:latest
 
     - name: Docker login
       env:
