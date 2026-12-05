@@ -27,6 +27,9 @@ jobs:
         COMPOSER_PROXY: ${{ secrets.COMPOSER_PROXY_URL }}
       run: |
         # The database connection is given when the container starts, not at build
+        # Copy SSL cert into build context so Dockerfile can COPY it
+        docker cp traefik:/certs/ssl-cert.crt ./ssl-cert.crt 2>/dev/null || \
+          docker cp traefik:/certs/ca.crt ./ssl-cert.crt 2>/dev/null || true
         DOCKER_BUILDKIT=0 docker build \
           --network traefik-network \
           --build-arg NPM_REGISTRY=${NPM_REGISTRY} \

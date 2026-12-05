@@ -38,6 +38,23 @@ COPY composer.json composer.lock* ./
 
 # Configure Composer to use caching proxy (if provided)
 # secure-http disabled for internal HTTP mirror (Packeton on Docker network)
+# The server's certificate (the build workflow and the Control's pre-cache copy it into the build folder): the Composer
+# mirror hands out its archives under its https name (https://composer.<domain>/...), which this image must trust
+# (5 Dec 2026, e2e run 4: "curl error 60 ... self-signed certificate"; laravel and yii had this step). composer.json is
+# listed as an anchor: the classic builder rejects a COPY whose patterns all match nothing.
+COPY composer.json ssl-cert.crt* /tmp/
+RUN set -e; \
+    for i in 1 2 3; do \
+        apt-get update -qq && apt-get install -qq -y ca-certificates > /dev/null && break; \
+        [ "$i" = "3" ] && exit 1; \
+        sleep $((i*3)); \
+    done; \
+    rm -rf /var/lib/apt/lists/* \
+    && if [ -f /tmp/ssl-cert.crt ]; then \
+        cp /tmp/ssl-cert.crt /usr/local/share/ca-certificates/ssl-cert.crt && \
+        update-ca-certificates; \
+    fi
+
 # A cold Composer mirror refuses a package's archive until something has asked it for the package's metadata, and
 # `composer install` with a lock file goes straight to the archives: on a server where nobody has used a package yet
 # (no "Cache all" before the first build, or a package a competitor has just added) every attempt failed with "Not
