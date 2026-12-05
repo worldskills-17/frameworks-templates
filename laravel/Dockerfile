@@ -63,10 +63,19 @@ RUN set -e; \
 
 # Configure Composer to use caching proxy (if provided)
 # disable-tls for isolated network with self-signed certs
+# A cold Composer mirror refuses a package's archive until something has asked it for the package's metadata, and
+# `composer install` with a lock file goes straight to the archives: on a server where nobody has used a package yet
+# (no "Cache all" before the first build, or a package a competitor has just added) every attempt failed with "Not
+# found reference in metadata". The metadata of each locked package is asked for first (best effort: 10 s per
+# request, it stops after three failures), then the archives are there.
 ARG COMPOSER_PROXY
 RUN if [ -n "$COMPOSER_PROXY" ]; then \
         composer config --global repo.packagist composer "$COMPOSER_PROXY" && \
-        composer config --global disable-tls true; \
+        composer config --global disable-tls true && \
+        php -r '$l = json_decode((string) @file_get_contents("composer.lock"), true) ?: []; $base = rtrim(getenv("COMPOSER_PROXY"), "/"); \
+            $ctx = stream_context_create(["http" => ["timeout" => 10, "ignore_errors" => true], "ssl" => ["verify_peer" => false, "verify_peer_name" => false]]); \
+            $fails = 0; foreach (array_merge($l["packages"] ?? [], $l["packages-dev"] ?? []) as $p) { \
+                if (@file_get_contents($base . "/p2/" . $p["name"] . ".json", false, $ctx) === false && ++$fails >= 3) { break; } }'; \
     fi && \
     for i in 1 2 3; do \
         composer install --optimize-autoloader --no-interaction --prefer-dist --no-scripts --quiet && break; \
