@@ -13,13 +13,25 @@ RUN npm config set registry "$NPM_REGISTRY" && \
 # OpenSSL for Prisma, libc6-compat for Next.js native deps — retry on transient Alpine CDN errors
 RUN for i in 1 2 3; do apk add --no-cache openssl libc6-compat && break; [ "$i" = "3" ] && exit 1; sleep $((i*3)); done
 
+# Prisma's schema engine (what `prisma generate` and `prisma db push` run) is a program Prisma downloads
+# from its own server, not from the npm registry: the offline npm mirror cannot hold it. It is fetched here,
+# into Prisma's cache, in a layer that depends on nothing of the repository: the first build makes it and
+# every later build reuses it, also after package.json changed. PRISMA_VERSION is the prisma version of
+# package.json (the same value for every repository, so the layer is shared); change both together.
+ARG PRISMA_VERSION=7.10.1
+RUN mkdir /tmp/prisma-engine && cd /tmp/prisma-engine && \
+    for i in 1 2 3; do npm install --loglevel error --ignore-scripts --no-save "@prisma/engines@${PRISMA_VERSION}" && break; [ "$i" = "3" ] && exit 1; sleep $((i*3)); done && \
+    for i in 1 2 3; do node node_modules/@prisma/engines/scripts/postinstall.js && ls node_modules/@prisma/engines/schema-engine-* >/dev/null && break; [ "$i" = "3" ] && exit 1; sleep $((i*3)); done && \
+    cd / && rm -rf /tmp/prisma-engine && ls -R /root/.cache/prisma | grep -q schema-engine
+
 WORKDIR /app
 
 # Copy package files
 COPY package.json package-lock.json* ./
 
 # Install dependencies — retry on transient registry errors
-RUN for i in 1 2 3; do npm install --loglevel error && break; [ "$i" = "3" ] && exit 1; sleep $((i*3)); done
+RUN for i in 1 2 3; do npm install --loglevel error && break; [ "$i" = "3" ] && exit 1; sleep $((i*3)); done && \
+    node -e "const v = require('prisma/package.json').version; if (v !== process.argv[1]) console.log('[WARN] package.json installs prisma ' + v + ' but the image holds the engine of ' + process.argv[1] + ': offline, prisma will fail. Set PRISMA_VERSION in the Dockerfile to ' + v + '.')" "$PRISMA_VERSION"
 
 # Copy Prisma schema + config and generate the client (into src/generated/prisma).
 # package.json is listed so the prisma.config.* wildcard never matches nothing.

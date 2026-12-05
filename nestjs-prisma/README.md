@@ -54,6 +54,12 @@ Triggered automatically on push to `main` via Gitea Actions; packages come from 
 
 On every start the container runs `prisma db push` (the schema is applied; tables that are not in the schema are dropped), then the seed when one is configured and changed (`ws-boot-seed.js` keeps a hash in the `ws_seed_hash` table). A marking copy (`WS_MARKING=1`) skips both and serves the restored database as it is.
 
+Prisma's schema engine (the program behind `prisma generate` and `prisma db push`) is not an npm package: Prisma
+downloads it from its own server. The Dockerfile fetches it once, in an early step that every later build reuses, so
+adding or changing packages still builds without internet. That step is tied to one Prisma version
+(`PRISMA_VERSION` in the Dockerfile, the version in `package.json`): keep the Prisma version of the template; a
+different one needs its engine from the internet and fails offline (the build then prints a warning that says so).
+
 ## Endpoints
 
 - `GET /` - landing HTML

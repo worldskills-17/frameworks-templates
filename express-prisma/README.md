@@ -67,3 +67,9 @@ Run `npx prisma generate` after every schema change: `prisma db push` no longer 
 
 Every push to `main` builds the image with Gitea Actions (`.github/workflows/docker-ci.yml`): packages come from the
 server's npm mirror (`NPM_REGISTRY`), and `DATABASE_URL` is passed as a build argument.
+
+Prisma's schema engine (the program behind `prisma generate` and `prisma db push`) is not an npm package: Prisma
+downloads it from its own server. The Dockerfile fetches it once, in an early step that every later build reuses, so
+adding or changing packages still builds without internet. That step is tied to one Prisma version
+(`PRISMA_VERSION` in the Dockerfile, the version in `package.json`): keep the Prisma version of the template; a
+different one needs its engine from the internet and fails offline (the build then prints a warning that says so).
