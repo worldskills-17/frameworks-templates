@@ -78,8 +78,8 @@ RUN if [ -n "$COMPOSER_PROXY" ]; then \
                 if (@file_get_contents($base . "/p2/" . $p["name"] . ".json", false, $ctx) === false && ++$fails >= 3) { break; } }'; \
     fi && \
     for i in 1 2 3; do \
-        composer install --optimize-autoloader --no-interaction --prefer-dist --no-scripts --quiet && break; \
-        [ "$i" = "3" ] && exit 1; \
+        composer install --optimize-autoloader --no-interaction --prefer-dist --no-scripts --no-progress > /tmp/composer.log 2>&1 && break; \
+        [ "$i" = "3" ] && { echo "composer install failed:"; tail -n 40 /tmp/composer.log; exit 1; }; \
         sleep $((i*5)); \
     done
 # NOTE: dev deps kept on purpose. Laravel's DatabaseSeeder uses fakerphp/faker
