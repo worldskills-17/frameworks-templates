@@ -95,6 +95,24 @@ echo json_encode([
 ]);
 ```
 
+## Composer Packages
+
+Add a package with Composer and push `composer.json` and `composer.lock`; the build installs the packages through
+the competition's Composer mirror (`vendor/` is not pushed):
+
+```bash
+composer require vendor/package
+git add composer.json composer.lock
+git commit -m "Add vendor/package"
+git push
+```
+
+Load them in your PHP files with Composer's autoloader:
+
+```php
+require __DIR__ . '/vendor/autoload.php';
+```
+
 ## Environment Variables
 
 Set by the platform: built into the image, and set again when the container starts (the values

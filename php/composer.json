@@ -1,6 +1,6 @@
 {
     "name": "worldskills/php-base",
-    "description": "Plain PHP module - composer.json identifies the framework for CI detection; add dependencies here if needed",
+    "description": "Plain PHP module - add Composer packages with composer require; the build installs them",
     "require": {
         "php": ">=8.0"
     }

@@ -5,10 +5,10 @@ FROM php:8.5-apache
 # module repo (classic builder folds ARG values into RUN cache keys).
 
 # Install PHP extensions: MySQL and PostgreSQL drivers (retry on transient CDN errors;
-# quiet output)
+# quiet output). unzip: Composer unpacks the packages' archives with it.
 RUN export DEBIAN_FRONTEND=noninteractive \
     && for i in 1 2 3; do \
-        apt-get update -qq && apt-get install -qq -y libpq-dev > /dev/null \
+        apt-get update -qq && apt-get install -qq -y libpq-dev unzip > /dev/null \
         && break; \
         [ "$i" = "3" ] && exit 1; \
         sleep $((i*5)); \
@@ -17,8 +17,48 @@ RUN export DEBIAN_FRONTEND=noninteractive \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
+# Composer, from the composer:2 image the server keeps (nothing is downloaded at build time)
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+
 # Enable Apache mod_rewrite
 RUN a2enmod rewrite
+
+WORKDIR /var/www/html/
+
+# The Composer packages composer.json requires (composer.lock when there is one), installed through the server's
+# Composer mirror. composer.json alone (PHP and its extensions only) needs nothing installed: no Composer run then.
+COPY composer.json composer.lock* ./
+
+# The server's certificate (the build workflow and the Control's pre-cache copy it into the build folder): the mirror
+# hands out its archives under its https name (https://composer.<domain>/...), which this image must trust. The image
+# has ca-certificates already. composer.json is listed as an anchor: the classic builder rejects a COPY whose patterns
+# all match nothing.
+COPY composer.json ssl-cert.crt* /tmp/
+RUN if [ -f /tmp/ssl-cert.crt ]; then \
+        cp /tmp/ssl-cert.crt /usr/local/share/ca-certificates/ssl-cert.crt && update-ca-certificates > /dev/null; \
+    fi
+
+# A cold Composer mirror refuses a package's archive until something has asked it for the package's metadata, and
+# `composer install` with a lock file goes straight to the archives: the metadata of each locked package is asked for
+# first (best effort: 10 s per request, it stops after three failures), then the archives are there.
+ARG COMPOSER_PROXY
+RUN if php -r '$j = json_decode((string) file_get_contents("composer.json"), true) ?: []; \
+            foreach (array_merge(array_keys($j["require"] ?? []), array_keys($j["require-dev"] ?? [])) as $n) { \
+                if ($n !== "php" && strpos($n, "ext-") !== 0 && strpos($n, "lib-") !== 0) { exit(0); } } exit(1);'; then \
+        if [ -n "$COMPOSER_PROXY" ]; then \
+            composer config --global repo.packagist composer "$COMPOSER_PROXY" && \
+            composer config --global secure-http false && \
+            php -r '$l = json_decode((string) @file_get_contents("composer.lock"), true) ?: []; $base = rtrim(getenv("COMPOSER_PROXY"), "/"); \
+                $ctx = stream_context_create(["http" => ["timeout" => 10, "ignore_errors" => true], "ssl" => ["verify_peer" => false, "verify_peer_name" => false]]); \
+                $fails = 0; foreach (array_merge($l["packages"] ?? [], $l["packages-dev"] ?? []) as $p) { \
+                    if (@file_get_contents($base . "/p2/" . $p["name"] . ".json", false, $ctx) === false && ++$fails >= 3) { break; } }'; \
+        fi && \
+        for i in 1 2 3; do \
+            composer install --optimize-autoloader --no-interaction --prefer-dist --quiet && break; \
+            [ "$i" = "3" ] && exit 1; \
+            sleep $((i*5)); \
+        done; \
+    fi
 
 # Copy application files
 COPY . /var/www/html/

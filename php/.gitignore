@@ -2,6 +2,9 @@
 .env
 .env.local
 
+# Composer packages: the build installs them from composer.json / composer.lock
+vendor/
+
 # IDE
 .vscode/
 .idea/

@@ -31,7 +31,11 @@ jobs:
         DB_CONNECTION: ${{ secrets.DB_CONNECTION || 'mysql' }}
         DB_PORT: ${{ secrets.DB_PORT || '3306' }}
         APP_URL: ${{ secrets.APP_URL }}
+        COMPOSER_PROXY: ${{ secrets.COMPOSER_PROXY_URL }}
       run: |
+        # Copy SSL cert into build context so Dockerfile can COPY it
+        docker cp traefik:/certs/ssl-cert.crt ./ssl-cert.crt 2>/dev/null || \
+          docker cp traefik:/certs/ca.crt ./ssl-cert.crt 2>/dev/null || true
         DOCKER_BUILDKIT=0 docker build --force-rm \
           --network traefik-network \
           --add-host=db.${DOMAIN}:${SERVER_IP} \
@@ -42,6 +46,7 @@ jobs:
           --build-arg DB_CONNECTION=${DB_CONNECTION} \
           --build-arg DB_PORT=${DB_PORT} \
           --build-arg APP_URL=${APP_URL} \
+          --build-arg COMPOSER_PROXY=${COMPOSER_PROXY} \
           . --file Dockerfile --tag git.${DOMAIN}/${{ github.repository }}:latest
 
     - name: Build error page on failure
