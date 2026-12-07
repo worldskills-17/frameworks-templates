@@ -9,7 +9,8 @@ php artisan storage:link --force 2>/dev/null || true
 
 # Passport signing keys (git-ignored, so generated in each container; tokens issued
 # before a redeploy stop validating). Apache runs as www-data and must read them.
-if [ ! -f storage/oauth-private.key ] || [ ! -f storage/oauth-public.key ]; then
+# Only with Passport installed: a project without it would log the missing command as an error.
+if [ -d vendor/laravel/passport ] && { [ ! -f storage/oauth-private.key ] || [ ! -f storage/oauth-public.key ]; }; then
     php artisan passport:keys --force >/dev/null 2>&1 || echo "[WARN] passport:keys failed"
 fi
 chown www-data:www-data storage/oauth-*.key 2>/dev/null || true
