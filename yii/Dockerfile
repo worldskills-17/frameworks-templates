@@ -20,6 +20,11 @@ RUN export DEBIAN_FRONTEND=noninteractive \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
+# PHP errors, warnings and deprecations go to the container's output (the competitor's Logs page), never into a
+# page or a JSON answer
+RUN printf 'display_errors = Off\ndisplay_startup_errors = Off\nlog_errors = On\nerror_reporting = E_ALL\n' \
+    > /usr/local/etc/php/conf.d/zz-errors.ini
+
 # Enable Apache mod_rewrite
 RUN a2enmod rewrite
 

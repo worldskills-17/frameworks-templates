@@ -19,6 +19,12 @@ or a seeder rebuilds the database (`migrate:fresh --seed`). Front-end assets are
 and Tailwind CSS 4 on Node.js 26. Tests use Pest 5. Local development needs PHP 8.4 or later and
 Composer 2.
 
+## PHP errors
+
+PHP errors, warnings and deprecation notices are not shown in the page (they would break the page or a JSON
+answer). They are written to the container's output: open **Logs** on your landing page and read the module's
+**Runtime log**. Laravel's own log (`storage/logs/laravel.log`) is on the same page under **Application logs**.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

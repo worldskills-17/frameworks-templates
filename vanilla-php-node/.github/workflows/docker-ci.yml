@@ -9,10 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     # Manual checkout - Gitea act_runner does NOT auto-checkout code
-    # Uses USER/PASS secrets for private repo authentication
+    # Uses the USER variable and the PASS secret for private repo authentication
     - name: Checkout repository
       env:
-        GIT_USER: ${{ secrets.USER }}
+        GIT_USER: ${{ vars.USER }}
         GIT_PASS: ${{ secrets.PASS }}
       run: |
         git clone --depth 1 http://${GIT_USER}:${GIT_PASS}@gitea:3000/${{ github.repository }}.git .
@@ -22,9 +22,9 @@ jobs:
       id: build
       continue-on-error: true
       env:
-        DOMAIN: ${{ secrets.DOMAIN }}
-        NPM_REGISTRY: ${{ secrets.NPM_REGISTRY_URL }}
-        COMPOSER_PROXY: ${{ secrets.COMPOSER_PROXY_URL }}
+        DOMAIN: ${{ vars.DOMAIN }}
+        NPM_REGISTRY: ${{ vars.NPM_REGISTRY_URL }}
+        COMPOSER_PROXY: ${{ vars.COMPOSER_PROXY_URL }}
       run: |
         # The database connection is given when the container starts, not at build
         # Copy SSL cert into build context so Dockerfile can COPY it
@@ -39,7 +39,7 @@ jobs:
     - name: Build error page on failure
       if: steps.build.outcome == 'failure'
       env:
-        DOMAIN: ${{ secrets.DOMAIN }}
+        DOMAIN: ${{ vars.DOMAIN }}
       run: |
         mkdir -p /tmp/error-page
         cd /tmp/error-page
@@ -51,14 +51,14 @@ jobs:
 
     - name: Docker login
       env:
-        USER: ${{ secrets.USER }}
+        USER: ${{ vars.USER }}
         PASS: ${{ secrets.PASS }}
-        DOMAIN: ${{ secrets.DOMAIN }}
+        DOMAIN: ${{ vars.DOMAIN }}
       run: echo "$PASS" | docker login -u "$USER" --password-stdin git.${DOMAIN}
 
     - name: Push image
       env:
-        DOMAIN: ${{ secrets.DOMAIN }}
+        DOMAIN: ${{ vars.DOMAIN }}
       run: |
         IMAGE="git.${DOMAIN}/${{ github.repository }}:latest"
         for attempt in 1 2 3; do
@@ -73,7 +73,7 @@ jobs:
       if: always()
       continue-on-error: true
       env:
-        SERVER_IP: ${{ secrets.SERVER_IP }}
+        SERVER_IP: ${{ vars.SERVER_IP }}
       run: |
         # Trigger dashboard to rescan cached packages
         curl -sf http://${SERVER_IP}:9000/api/packages/webhook || true

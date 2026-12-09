@@ -18,6 +18,13 @@ serves. Create the migrations locally (`python manage.py makemigrations`) and
 push the migration files with the models. A marking copy of the database
 (`WS_MARKING=1`) is never migrated.
 
+## Static files
+
+CSS, JavaScript and images go in a `static/` folder inside your app (or a folder you list in `STATICFILES_DIRS`)
+and are linked with `{% load static %}` / `{% static 'site.css' %}`. The build collects them
+(`collectstatic`, into `staticfiles/`) and the app serves them at `/static/...` with WhiteNoise, also with
+`DEBUG` off.
+
 ## Packages
 
 `requirements.txt` pins the versions. `pip install` reads `PIP_INDEX_URL` (the

@@ -32,6 +32,12 @@ and the same code runs on both engines.
   schema and keep the data, add a new migration instead.
 - The reason a migration failed is in the container log.
 
+## PHP errors
+
+PHP errors, warnings and deprecation notices are not shown in the page (they would break the page or a JSON
+answer). They are written to the container's output: open **Logs** on your landing page and read the module's
+**Runtime log**. Yii's own log (`runtime/logs/`) is on the same page under **Application logs**.
+
 ## Local development
 
 PHP 8.4 or later with `pdo_mysql` or `pdo_pgsql`, and Composer 2. Create `.env` with the names

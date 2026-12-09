@@ -23,6 +23,11 @@ RUN export DEBIAN_FRONTEND=noninteractive \
 
 # Configure Apache with proper vhost (AllowOverride All for .htaccess)
 COPY httpd-vhosts.conf /etc/apache2/sites-available/000-default.conf
+# PHP errors, warnings and deprecations go to the container's output (the competitor's Logs page), never into a
+# page or a JSON answer
+RUN printf 'display_errors = Off\ndisplay_startup_errors = Off\nlog_errors = On\nerror_reporting = E_ALL\n' \
+    > /usr/local/etc/php/conf.d/zz-errors.ini
+
 RUN a2enmod rewrite > /dev/null
 
 # Configure PHP settings

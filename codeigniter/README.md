@@ -29,6 +29,12 @@ Forge (migrations) produce the right SQL for either engine.
   To change the schema and keep the data, add a new migration instead.
 - The reason a migration or seeder failed is in the container log.
 
+## PHP errors
+
+PHP errors, warnings and deprecation notices are not shown in the page (they would break the page or a JSON
+answer). They are written to the container's output: open **Logs** on your landing page and read the module's
+**Runtime log**. CodeIgniter's own log (`writable/logs/`) is on the same page under **Application logs**.
+
 ## Local development
 
 PHP 8.2 or later with the `intl` and `mbstring` extensions (and `mysqli` or `pgsql` for the

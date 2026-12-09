@@ -127,6 +127,12 @@ used for marking point at the marking copy of your database). Read them with `ge
 
 The values are shown on your landing page. Do not copy them into the code.
 
+## PHP errors
+
+PHP errors, warnings and deprecation notices are not shown in the page (they would break the page or a JSON
+answer). They are written to the container's output: open **Logs** on your landing page and read the module's
+**Runtime log**.
+
 ## Deployment
 
 Automatic deployment on push to main branch:

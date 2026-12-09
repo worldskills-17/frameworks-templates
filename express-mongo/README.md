@@ -23,7 +23,7 @@ Express 5 REST example (CommonJS) on MongoDB, listening on port 80.
 (`mongodb://user:pass@competitor-mongo:27017/db?authSource=admin`, password percent-encoded) and uses `MONGO_DB` as the
 database name (else the one in the address). The server sets `MONGO_URI`, `MONGO_DB`, `MONGO_HOST`, `MONGO_USER`,
 `MONGO_PASS` and `DATABASE_URL` (the same address) on the container; the build also writes `MONGO_URI` and `MONGO_DB`
-into `.env` from the module's secrets. Variables set on the container take precedence over `.env`.
+into `.env` from the module's build settings. Variables set on the container take precedence over `.env`.
 
 Use the database in your own code with `const db = await getDb()` (exported by `src/db.js`), then
 `db.collection('name')`. The page answers even while MongoDB is unreachable; the next request connects again.

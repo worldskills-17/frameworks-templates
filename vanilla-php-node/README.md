@@ -25,3 +25,9 @@ Drivers already installed:
 - Node: `mysql2`, `pg`, `mongodb` (`require('pg')` or `import pg from 'pg'` from any task folder)
 
 More packages: add them to `package.json` / `composer.json` at the root of the repository (run `npm install` / `composer install` locally to update the lock files).
+
+## PHP errors
+
+PHP errors, warnings and deprecation notices are not shown in the page (they would break the page or a JSON
+answer). They are written to the container's output: open **Logs** on your landing page and read the module's
+**Runtime log**.

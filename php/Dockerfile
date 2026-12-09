@@ -20,6 +20,11 @@ RUN export DEBIAN_FRONTEND=noninteractive \
 # Composer, from the composer:2 image the server keeps (nothing is downloaded at build time)
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
+# PHP errors, warnings and deprecations go to the container's output (the competitor's Logs page), never into a
+# page or a JSON answer
+RUN printf 'display_errors = Off\ndisplay_startup_errors = Off\nlog_errors = On\nerror_reporting = E_ALL\n' \
+    > /usr/local/etc/php/conf.d/zz-errors.ini
+
 # Enable Apache mod_rewrite
 RUN a2enmod rewrite
 

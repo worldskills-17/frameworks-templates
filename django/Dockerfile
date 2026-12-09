@@ -14,6 +14,8 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN for i in 1 2 3; do pip install --no-cache-dir -r requirements.txt && break; [ "$i" = "3" ] && exit 1; sleep $((i*3)); done
 COPY . .
+# Static files (each app's static/ folder, STATICFILES_DIRS) collected for WhiteNoise, which serves them in production
+RUN python manage.py collectstatic --noinput
 
 EXPOSE 80
 # Start-up: with a database (DATABASE_URL set), apply the migrations before serving, so models pushed
