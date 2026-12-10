@@ -29,6 +29,11 @@ Forge (migrations) produce the right SQL for either engine.
   To change the schema and keep the data, add a new migration instead.
 - The reason a migration or seeder failed is in the container log.
 
+## CSRF
+
+On for every form (a POST, PUT, PATCH or DELETE), as in the Laravel, Yii and Django templates: put `<?= csrf_field() ?>`
+in each form. Routes under `api/` are excepted (`app/Config/Filters.php`, `$globals`): a JSON API there needs no token.
+
 ## PHP errors
 
 PHP errors, warnings and deprecation notices are not shown in the page (they would break the page or a JSON

@@ -30,7 +30,14 @@ MIDDLEWARE = [
     # Static files (collected into STATIC_ROOT when the image is built) served by the app itself, DEBUG off too
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.common.CommonMiddleware",
+    # CSRF on for every form, as in the Laravel, Yii and CodeIgniter templates ({% csrf_token %}; @csrf_exempt for a
+    # JSON API view)
+    "django.middleware.csrf.CsrfViewMiddleware",
 ]
+
+# The site is reached over HTTPS through the server's proxy, which forwards plain HTTP: the proxy's header says the
+# request was secure, so the CSRF check's origin (https://<site>) matches.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

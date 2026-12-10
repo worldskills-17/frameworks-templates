@@ -73,7 +73,8 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            // 'csrf',
+            // CSRF on for every form, as in Laravel, Yii and Django; routes under api/ are stateless, without it
+            'csrf' => ['except' => ['api/*']],
             // 'invalidchars',
         ],
         'after' => [

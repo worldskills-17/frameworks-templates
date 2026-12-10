@@ -25,6 +25,11 @@ and are linked with `{% load static %}` / `{% static 'site.css' %}`. The build c
 (`collectstatic`, into `staticfiles/`) and the app serves them at `/static/...` with WhiteNoise, also with
 `DEBUG` off.
 
+## CSRF
+
+On for every form, as in the Laravel, Yii and CodeIgniter templates: put `{% csrf_token %}` in each form. A view that is
+a JSON API (called by a script, not a form) is marked `@csrf_exempt` (`django.views.decorators.csrf`).
+
 ## Packages
 
 `requirements.txt` pins the versions. `pip install` reads `PIP_INDEX_URL` (the
