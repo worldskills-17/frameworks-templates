@@ -63,7 +63,8 @@ All templates include:
   Go builds from `vendor/` only
 - The Composer templates ask the mirror for every locked package first (a mirror that has not seen a package refuses
   its archive until then) and trust the server's certificate (the mirror hands out archives under its https name)
-- The database settings from the module's own secrets at build time and the server's variables at run time
+- The database settings from the module's own build settings at build time (Gitea Actions variables; the passwords
+  are secrets) and the server's variables at run time
   (`DATABASE_URL`, `DB_*`, `PG*`, `MONGO_*`)
 - A marking copy (`WS_MARKING=1`) is served as restored: nothing is migrated or seeded
 - Production-ready nginx configuration (frontend templates)
